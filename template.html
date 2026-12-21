@@ -1,0 +1,506 @@
+%%writefile /content/index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Top 5 Airline Stocks — Performance Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#070b16; --panel:#0f182c; --panel2:#15213a; --border:rgba(255,255,255,.08);
+    --text:#e9eef8; --muted:#93a1bb; --good:#4ade80; --bad:#f87171;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:Inter,'Segoe UI',Roboto,Arial,sans-serif;color:var(--text);
+    background:radial-gradient(1200px 600px at 10% -10%,#17223f 0,transparent 55%),
+               radial-gradient(1000px 600px at 100% 0%,#102a1f 0,transparent 50%),
+               var(--bg);
+    min-height:100vh;
+  }
+  .wrap{max-width:1500px;margin:0 auto;padding:28px 28px 48px}
+  header{padding-bottom:18px;border-bottom:1px solid var(--border);margin-bottom:22px}
+  header h1{margin:0 0 8px;font-size:26px;letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.55;max-width:1150px}
+  .toggle{display:inline-flex;margin-top:14px;border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  .toggle button{background:transparent;border:0;color:var(--muted);padding:8px 14px;font-size:12px;cursor:pointer;font-weight:600;letter-spacing:.03em}
+  .toggle button.on{background:var(--panel2);color:#fff}
+
+  .cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:20px}
+  .card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:16px;padding:16px 16px 14px;position:relative;overflow:hidden}
+  .card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+  .card .tk{font-size:18px;font-weight:800;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+  .card .nm{color:var(--muted);font-size:11px;margin:2px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .px{font-size:22px;font-weight:700}
+  .chg{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 7px;border-radius:6px;margin-top:6px}
+  .up{background:rgba(74,222,128,.14);color:#86efac}
+  .dn{background:rgba(248,113,113,.14);color:#fca5a5}
+  .mini{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .mini div{background:rgba(255,255,255,.04);border-radius:8px;padding:7px 8px}
+  .mini span{display:block;color:var(--muted);font-size:9.5px;text-transform:uppercase;letter-spacing:.07em}
+  .mini b{font-size:12.5px;font-weight:700}
+
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .chart-card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--border);border-radius:16px;padding:16px 18px 12px;min-height:340px}
+  .chart-card.wide{grid-column:1/-1}
+  .chart-card h3{margin:0 0 3px;font-size:14.5px}
+  .chart-card .hint{color:var(--muted);font-size:11px;margin-bottom:10px}
+  .chart-box{position:relative;height:250px}
+
+  table.data{width:100%;border-collapse:collapse;font-size:12px;margin-top:4px}
+  table.data th,table.data td{padding:8px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+  table.data th:first-child,table.data td:first-child{text-align:left}
+  table.data th{color:var(--muted);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+  .pos{color:#86efac;font-weight:700}
+  .neg{color:#fca5a5;font-weight:700}
+
+  .note{margin-top:18px;color:var(--muted);font-size:11.5px;line-height:1.6;border-top:1px solid var(--border);padding-top:12px}
+  @media(max-width:1100px){.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+  @media(max-width:640px){.cards{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>Top 5 US Airline Stocks — Stock Performance Dashboard</h1>
+  <p>
+    The five largest US-listed passenger airlines by market capitalisation: Delta (DAL), United (UAL),
+    Southwest (LUV), American (AAL) and Alaska Air (ALK). Prices as of the <strong>18 December 2026 close</strong>.
+    YTD and 1-year returns are price returns from VCP Scanner's comparison table; market caps and valuation
+    ratios are from ValueResearchOnline (early December 2026); 52-week ranges, analyst price targets and
+    consensus ratings are from StockAnalysis. Sources differ slightly in their 52-week windows — see the note at the bottom.
+  </p>
+  <div class="toggle" id="modeToggle">
+    <button data-mode="ytd" class="on">YTD return</button>
+    <button data-mode="oneY">1-year return</button>
+  </div>
+</header>
+
+<div class="cards" id="cards"></div>
+
+<div class="grid">
+
+  <div class="chart-card">
+    <h3 id="retTitle">Year-to-date return</h3>
+    <div class="hint" id="retHint">2026 calendar year to 18 Dec 2026 · price return</div>
+    <div class="chart-box"><canvas id="cReturn"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>52-week range vs current price</h3>
+    <div class="hint">Bar = low → high · tooltip shows current price position</div>
+    <div class="chart-box"><canvas id="cRange"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Market capitalisation</h3>
+    <div class="hint">USD billions</div>
+    <div class="chart-box"><canvas id="cMcap"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Analyst upside to 12-month price target</h3>
+    <div class="hint">(target − current price) / current price</div>
+    <div class="chart-box"><canvas id="cUpside"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Risk vs return</h3>
+    <div class="hint">Beta (x-axis) vs 1-year return (y-axis) · bubble size = market cap</div>
+    <div class="chart-box"><canvas id="cRisk"></canvas></div>
+  </div>
+
+  <div class="chart-card">
+    <h3>Valuation</h3>
+    <div class="hint">Trailing P/E · dividend yield</div>
+    <div class="chart-box"><canvas id="cVal"></canvas></div>
+  </div>
+
+  <div class="chart-card wide">
+    <h3>Full metric table</h3>
+    <div class="hint">Sorted by market cap, largest first</div>
+    <table class="data" id="table"></table>
+  </div>
+
+</div>
+
+<div class="note">
+  <strong>Data notes.</strong> Market caps (DAL $54.7B, UAL $32.8B, LUV $22.3B, AAL $7.9B, ALK $4.0B) are
+  from ValueResearchOnline's peer tables dated 2–8 Dec 2026 and are consistent with the 18 Dec prices and
+  share counts. YTD and 1-year returns are from VCP Scanner's five-stock comparison table. 52-week ranges
+  are from the same comparison table; other providers quote slightly different windows. Analyst targets and
+  ratings are from StockAnalysis forecast pages: DAL Strong Buy / $101.78, UAL Strong Buy / $151.65,
+  LUV Buy / $50.72, AAL Buy / $15.59, ALK Buy / $52.88. P/E ratios (DAL 16.6, UAL 9.67, LUV 22.25, ALK 19.44)
+  and dividend yields (DAL ~0.9%, LUV ~1.7%, others 0%) are trailing-twelve-month figures; AAL's trailing
+  earnings are negative so it has no meaningful P/E. Beta values (DAL 1.62, UAL 2.07, LUV 1.50, AAL 1.79,
+  ALK 2.15) are 5-year monthly betas.
+</div>
+</div>
+
+<script>
+/* ------------------------------ DATA ------------------------------ */
+const STOCKS = [
+  {ticker:'DAL', name:'Delta Air Lines',   price:81.65,  ytd: 0.168, oneY: 0.305, mcap:54.7,
+   low:55.03, high:95.68, target:101.78, pe:16.60, div:0.009, beta:1.62, color:'#60a5fa'},
+  {ticker:'UAL', name:'United Airlines',   price:106.82, ytd:-0.021, oneY: 0.053, mcap:32.8,
+   low:84.64, high:138.77, target:151.65, pe:9.67,  div:0.000, beta:2.07, color:'#34d399'},
+  {ticker:'LUV', name:'Southwest Airlines',price:42.18,  ytd:-0.031, oneY: 0.224, mcap:22.3,
+   low:29.26, high:55.11, target:50.72,  pe:22.25, div:0.017, beta:1.50, color:'#fb923c'},
+  {ticker:'AAL', name:'American Airlines', price:12.35,  ytd:-0.119, oneY: 0.029, mcap:7.9,
+   low:10.09, high:18.79, target:15.59,  pe:null,  div:0.000, beta:1.79, color:'#f87171'},
+  {ticker:'ALK', name:'Alaska Air Group',  price:36.73,  ytd:-0.179, oneY:-0.330, mcap:4.0,
+   low:33.03, high:65.88, target:52.88,  pe:19.44, div:0.000, beta:2.15, color:'#a78bfa'}
+];
+
+const upside   = s => (s.target - s.price) / s.price;
+const rangePos = s => (s.price - s.low) / (s.high - s.low);
+const fmtPct   = v => (v*100).toFixed(1) + '%';
+const fmtMoney = v => '$' + v.toFixed(2);
+
+/* ------------------------------ KPI CARDS ------------------------------ */
+function renderCards(){
+  document.getElementById('cards').innerHTML = STOCKS.map(s => {
+    const u = upside(s), cls = s.ytd >= 0 ? 'up' : 'dn';
+    return `
+    <div class="card" style="--c:${s.color}">
+      <div class="tk"><span style="width:8px;height:8px;border-radius:50%;background:${s.color};display:inline-block"></span>${s.ticker}</div>
+      <div class="nm">${s.name}</div>
+      <div class="px">${fmtMoney(s.price)}</div>
+      <div class="chg ${cls}">YTD ${fmtPct(s.ytd)}</div>
+      <div class="mini">
+        <div><span>Mkt cap</span><b>$${s.mcap.toFixed(1)}B</b></div>
+        <div><span>Upside</span><b>${fmtPct(u)}</b></div>
+        <div><span>1-yr</span><b>${fmtPct(s.oneY)}</b></div>
+        <div><span>Beta</span><b>${s.beta.toFixed(2)}</b></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+renderCards();
+
+/* ------------------------------ CHART SETUP ------------------------------ */
+Chart.defaults.color = '#93a1bb';
+Chart.defaults.font.family = "Inter,'Segoe UI',Roboto,Arial,sans-serif";
+const GRID = 'rgba(255,255,255,.06)';
+
+/* 1 — Return bar chart (toggle YTD / 1Y) */
+let returnChart;
+function buildReturnChart(mode){
+  const key = mode === 'ytd' ? 'ytd' : 'oneY';
+  const sorted = [...STOCKS].sort((a,b) => b[key] - a[key]);
+  const vals = sorted.map(s => s[key]);
+  const colors = vals.map(v => v >= 0 ? 'rgba(74,222,128,.65)' : 'rgba(248,113,113,.65)');
+  const borders = vals.map(v => v >= 0 ? '#4ade80' : '#f87171');
+
+  document.getElementById('retTitle').textContent =
+    mode === 'ytd' ? 'Year-to-date return' : '1-year return';
+  document.getElementById('retHint').textContent =
+    mode === 'ytd' ? '2026 calendar year to 18 Dec 2026 · price return'
+                   : 'Trailing 12 months to 18 Dec 2026 · price return';
+
+  if (returnChart) returnChart.destroy();
+  returnChart = new Chart(document.getElementById('cReturn'), {
+    type:'bar',
+    data:{
+      labels: sorted.map(s => s.ticker),
+      datasets:[{
+        data: vals,
+        backgroundColor: colors,
+        borderColor: borders,
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            title: ctx => {
+              const s = sorted[ctx.dataIndex];
+              return `${s.ticker} — ${s.name}`;
+            },
+            label: ctx => `Return: ${fmtPct(ctx.parsed.y)}`
+          }
+        }
+      },
+      scales:{
+        x:{ticks:{color:'#93a1bb'}, grid:{display:false}},
+        y:{
+          beginAtZero:true,
+          ticks:{color:'#93a1bb', callback:v => (v*100).toFixed(0)+'%'},
+          grid:{color:GRID}
+        }
+      }
+    }
+  });
+}
+buildReturnChart('ytd');
+document.getElementById('modeToggle').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  buildReturnChart(b.dataset.mode);
+});
+
+/* 2 — 52-week range (stacked bar — no scatter bug) */
+new Chart(document.getElementById('cRange'), {
+  type: 'bar',
+  data: {
+    labels: STOCKS.map(s => s.ticker),
+    datasets: [
+      {
+        label: '52-wk low',
+        data: STOCKS.map(s => s.low),
+        backgroundColor: 'rgba(148,163,184,.35)',
+        borderColor: '#94a3b8',
+        borderWidth: 1,
+        borderRadius: 4,
+        stack: 'rng'
+      },
+      {
+        label: 'Gain to 52-wk high',
+        data: STOCKS.map(s => s.high - s.low),
+        backgroundColor: STOCKS.map(s => s.color + '99'),
+        borderColor: STOCKS.map(s => s.color),
+        borderWidth: 1,
+        borderRadius: 4,
+        stack: 'rng'
+      }
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { boxWidth: 12, padding: 14, color: '#cbd5e1' } },
+      tooltip: {
+        callbacks: {
+          title: ctx => {
+            const s = STOCKS.find(x => x.ticker === ctx.label);
+            return `${s.ticker} — ${s.name}`;
+          },
+          label: ctx => {
+            const s = STOCKS.find(x => x.ticker === ctx.label);
+            if (ctx.dataset.label === '52-wk low') return `Low: ${fmtMoney(s.low)}`;
+            return `High: ${fmtMoney(s.high)} · Current: ${fmtMoney(s.price)} (${fmtPct(rangePos(s))} of range)`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: { stacked: true, ticks: { color: '#93a1bb', callback: v => '$' + v }, grid: { color: GRID } },
+      y: { stacked: true, ticks: { color: '#93a1bb' }, grid: { display: false } }
+    }
+  }
+});
+
+/* 3 — Market cap */
+new Chart(document.getElementById('cMcap'), {
+  type:'bar',
+  data:{
+    labels: STOCKS.map(s => s.ticker),
+    datasets:[{
+      data: STOCKS.map(s => s.mcap),
+      backgroundColor: STOCKS.map(s => s.color + '99'),
+      borderColor: STOCKS.map(s => s.color),
+      borderWidth: 1,
+      borderRadius: 6
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        callbacks:{
+          title: ctx => {
+            const s = STOCKS[ctx.dataIndex];
+            return `${s.ticker} — ${s.name}`;
+          },
+          label: ctx => `Market cap: $${ctx.parsed.y.toFixed(1)}B`
+        }
+      }
+    },
+    scales:{
+      x:{ticks:{color:'#93a1bb'}, grid:{display:false}},
+      y:{beginAtZero:true, ticks:{color:'#93a1bb', callback:v => '$'+v+'B'}, grid:{color:GRID}}
+    }
+  }
+});
+
+/* 4 — Analyst upside */
+new Chart(document.getElementById('cUpside'), {
+  type:'bar',
+  data:{
+    labels: STOCKS.map(s => s.ticker),
+    datasets:[{
+      data: STOCKS.map(s => upside(s)),
+      backgroundColor: STOCKS.map(s => s.color + '99'),
+      borderColor: STOCKS.map(s => s.color),
+      borderWidth: 1,
+      borderRadius: 6
+    }]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{display:false},
+      tooltip:{
+        callbacks:{
+          title: ctx => {
+            const s = STOCKS[ctx.dataIndex];
+            return `${s.ticker} — ${s.name}`;
+          },
+          label: ctx => `Upside to target: ${fmtPct(ctx.parsed.y)} (target ${fmtMoney(STOCKS[ctx.dataIndex].target)})`
+        }
+      }
+    },
+    scales:{
+      x:{ticks:{color:'#93a1bb'}, grid:{display:false}},
+      y:{beginAtZero:true, ticks:{color:'#93a1bb', callback:v => (v*100).toFixed(0)+'%'}, grid:{color:GRID}}
+    }
+  }
+});
+
+/* 5 — Risk / return scatter */
+new Chart(document.getElementById('cRisk'), {
+  type:'bubble',
+  data:{
+    datasets: STOCKS.map(s => ({
+      label: s.ticker,
+      data: [{x: s.beta, y: s.oneY, r: Math.sqrt(s.mcap) * 4}],
+      backgroundColor: s.color + '66',
+      borderColor: s.color,
+      borderWidth: 2
+    }))
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{labels:{boxWidth:12, padding:14, color:'#cbd5e1'}},
+      tooltip:{
+        callbacks:{
+          title: ctx => {
+            const s = STOCKS.find(x => x.ticker === ctx.dataset.label);
+            return `${s.ticker} — ${s.name}`;
+          },
+          label: () => {
+            const s = STOCKS.find(x => x.ticker === arguments[0].dataset.label);
+            return [
+              `Beta: ${s.beta.toFixed(2)}`,
+              `1-year return: ${fmtPct(s.oneY)}`,
+              `Market cap: $${s.mcap.toFixed(1)}B`
+            ];
+          }
+        }
+      }
+    },
+    scales:{
+      x:{
+        title:{display:true, text:'Beta (5-year)', color:'#93a1bb'},
+        ticks:{color:'#93a1bb'}, grid:{color:GRID}, min:1.2, max:2.4
+      },
+      y:{
+        title:{display:true, text:'1-year return', color:'#93a1bb'},
+        ticks:{color:'#93a1bb', callback:v => (v*100).toFixed(0)+'%'},
+        grid:{color:GRID}
+      }
+    }
+  }
+});
+
+/* 6 — Valuation: P/E and dividend yield */
+const valStocks = STOCKS.filter(s => s.pe !== null);
+new Chart(document.getElementById('cVal'), {
+  type:'bar',
+  data:{
+    labels: valStocks.map(s => s.ticker),
+    datasets:[
+      {
+        label:'Trailing P/E',
+        data: valStocks.map(s => s.pe),
+        backgroundColor:'rgba(96,165,250,.55)',
+        borderColor:'#60a5fa',
+        borderWidth:1,
+        borderRadius:6,
+        yAxisID:'y'
+      },
+      {
+        type:'line',
+        label:'Dividend yield',
+        data: valStocks.map(s => s.div),
+        borderColor:'#fbbf24',
+        backgroundColor:'#fbbf24',
+        tension:.25,
+        pointRadius:4,
+        yAxisID:'y1'
+      }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{labels:{boxWidth:12, padding:14, color:'#cbd5e1'}},
+      tooltip:{
+        callbacks:{
+          title: ctx => {
+            const s = valStocks[ctx.dataIndex];
+            return `${s.ticker} — ${s.name}`;
+          },
+          label: ctx => ctx.dataset.label === 'Dividend yield'
+            ? `Dividend yield: ${fmtPct(ctx.parsed.y)}`
+            : `P/E: ${ctx.parsed.y.toFixed(1)}x`
+        }
+      }
+    },
+    scales:{
+      x:{ticks:{color:'#93a1bb'}, grid:{display:false}},
+      y:{beginAtZero:true, ticks:{color:'#93a1bb', callback:v => v+'x'}, grid:{color:GRID}},
+      y1:{position:'right', beginAtZero:true, grid:{drawOnChartArea:false},
+          ticks:{color:'#93a1bb', callback:v => (v*100).toFixed(1)+'%'}}
+    }
+  }
+});
+
+/* ------------------------------ TABLE ------------------------------ */
+const sorted = [...STOCKS].sort((a,b) => b.mcap - a.mcap);
+document.getElementById('table').innerHTML = `
+  <thead>
+    <tr>
+      <th>Company</th><th>Price</th><th>YTD</th><th>1-year</th><th>Market cap</th>
+      <th>P/E</th><th>Div yield</th><th>Beta</th><th>52-wk low</th><th>52-wk high</th>
+      <th>% of range</th><th>Target</th><th>Upside</th>
+    </tr>
+  </thead>
+  <tbody>
+    ${sorted.map(s => {
+      const ytdCls = s.ytd >= 0 ? 'pos' : 'neg';
+      const oneCls = s.oneY >= 0 ? 'pos' : 'neg';
+      const upCls  = upside(s) >= 0 ? 'pos' : 'neg';
+      return `
+        <tr>
+          <td><b style="color:${s.color}">${s.ticker}</b> <span style="color:var(--muted)">${s.name}</span></td>
+          <td>${fmtMoney(s.price)}</td>
+          <td class="${ytdCls}">${fmtPct(s.ytd)}</td>
+          <td class="${oneCls}">${fmtPct(s.oneY)}</td>
+          <td>$${s.mcap.toFixed(1)}B</td>
+          <td>${s.pe === null ? '—' : s.pe.toFixed(1)+'x'}</td>
+          <td>${s.div === 0 ? '—' : fmtPct(s.div)}</td>
+          <td>${s.beta.toFixed(2)}</td>
+          <td>${fmtMoney(s.low)}</td>
+          <td>${fmtMoney(s.high)}</td>
+          <td>${fmtPct(rangePos(s))}</td>
+          <td>${fmtMoney(s.target)}</td>
+          <td class="${upCls}">${fmtPct(upside(s))}</td>
+        </tr>`;
+    }).join('')}
+  </tbody>
+`;
+</script>
+</body>
+</html>
